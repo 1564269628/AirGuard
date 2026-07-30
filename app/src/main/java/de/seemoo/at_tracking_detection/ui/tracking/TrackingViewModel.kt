@@ -215,10 +215,14 @@ class TrackingViewModel @Inject constructor(
                     }
                 } else {
                     withContext(Dispatchers.Main) {
-                        device.value = null
+                        // Safe Apple Find My devices are intentionally not persisted. Keep an in-memory
+                        // device so their existing GATT sound protocols remain available from manual scan.
+                        val transientDevice = createTransientAppleFindMyDevice(address, deviceTypeOverride)
+                        device.value = transientDevice
+                        connectable.value = transientDevice?.device is Connectable
                         noLocationsYet.value = true
 
-                        // not in  DB --> safe
+                        // not in DB --> safe
                         isSafeTracker.value = true
                         deviceComment.value = ""
                         showNfcHint.value = (deviceTypeOverride == DeviceType.AIRTAG)
@@ -230,6 +234,24 @@ class TrackingViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private fun createTransientAppleFindMyDevice(
+        address: String,
+        deviceType: DeviceType
+    ): BaseDevice? {
+        if (deviceType !in TRANSIENT_APPLE_FIND_MY_TYPES) return null
+
+        val now = LocalDateTime.now()
+        return BaseDevice(
+            address = address,
+            ignore = false,
+            connectable = true,
+            payloadData = null,
+            firstDiscovery = now,
+            lastSeen = now,
+            deviceType = deviceType
+        )
     }
 
     private fun isElementHighRisk(dev: BaseDevice?, latestConnectionState: ConnectionState?): Boolean {
@@ -321,5 +343,13 @@ class TrackingViewModel @Inject constructor(
             Timber.e(e, "Failed to delete device")
             false
         }
+    }
+
+    companion object {
+        private val TRANSIENT_APPLE_FIND_MY_TYPES = setOf(
+            DeviceType.AIRTAG,
+            DeviceType.FIND_MY,
+            DeviceType.AIRPODS
+        )
     }
 }
