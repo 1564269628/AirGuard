@@ -24,3 +24,10 @@ jobs:
 
       - name: Build (assemble & test)
         run: ./gradlew build --no-daemon
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AirGuard-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
